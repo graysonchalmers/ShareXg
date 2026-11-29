@@ -244,6 +244,7 @@ namespace ShareX
             if (!Settings.QuickOCRButtonAdded)
             {
                 List<NotificationActionButton> buttons = DefaultTaskSettings.GeneralSettings.ToastWindowButtons ??= NotificationActionButton.CreateDefaultButtons();
+                buttons.RemoveAll(x => x == null);
                 if (!buttons.Any(x => x.Action == ToastClickAction.OCR))
                 {
                     int pin = buttons.FindIndex(x => x.Action == ToastClickAction.PinToScreen);
