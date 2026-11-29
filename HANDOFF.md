@@ -2,7 +2,7 @@
 
 Phase: Prove | North Star: Grayson's daily capture tool, a slim public GPL-3 remix of ShareX. Press PrtSc and get exactly the region you meant on any monitor, marked up and on the clipboard in seconds. Short GIFs, clips and quick text grabs sit one step away, everything else stays under More, and the fork stays small enough to sync with upstream.
 
-Machine-specific notes (paths, backups, session history) live in the untracked `HANDOFF.local.md` on the dev machine. Full review: `docs/teardowns/TEARDOWN-2026-11-22.md` (kept locally, not committed).
+Machine-specific notes (paths, backups, session history) and the full teardown reviews are kept on the dev machine only and are not in a clone.
 
 ## North Star (2026-11-22; ⚠️ = to confirm with Grayson)
 - **Job:** one key gives a correct, markup-ready capture of exactly the region meant, in seconds, on a mixed-DPI multi-monitor desktop and inside Electron/Chromium panels.
@@ -15,8 +15,8 @@ Machine-specific notes (paths, backups, session history) live in the untracked `
 
 ## Current state
 - **Repo:** public `graysonchalmers/ShareXg`, default branch `main`. Work lands by PR. The `upstream` remote is ShareX/ShareX (`develop`). `gh` defaults to upstream, so always pass `-R graysonchalmers/ShareXg`.
-- **Upstream parity:** check with `Scripts/Sync-Upstream.ps1`. It fetches, merges into `sync/<date>`, builds and reports conflicts, and never touches `main`. On 2026-11-22 the fork was 10 commits behind and `git merge-tree` showed no conflicts.
-- **Build:** `dotnet build ShareX/ShareX.csproj -c Release -r win-x64 -maxcpucount:1` (.NET 11 SDK). The solution-level build fails (NETSDK1047/1134). There are no test projects: the gate is the build plus the proof harnesses below.
+- **Upstream parity:** check with `Scripts/Sync-Upstream.ps1`. It fetches, merges into `sync/<date>`, builds and reports conflicts, and never touches `main`. On 2026-11-22 the fork was 10 commits behind with no conflicts. On 2026-11-29 it was 29 behind (upstream `develop` 49ae7b1, incl. Release 22.5.0, Avalonia 12.2.0 and a compact editor toolbar, #9357) and `git merge-tree` shows conflicts in `ShareX.ImageEditor/Presentation/Controls/AnnotationToolbar.axaml` and `Views/EditorBuiltInToolbars.axaml`, the files carrying the slim toolbar. The sync script aborts on any conflict, so it needs a manual resolve (a Legion session) and Grayson's call: adopt upstream's compact toolbar, or keep the slim patch.
+- **Build:** `dotnet build ShareX/ShareX.csproj -c Release -r win-x64 -maxcpucount:1` (.NET 11 SDK). The solution-level build fails (NETSDK1047/1134), though upstream's `build.yml` builds `ShareX.sln`; re-check which is right. There are no test projects: the gate is the build plus the proof harnesses below.
 - **Install:** stop `ShareX.exe`, mirror `ShareX\bin\Release\win-x64` to `%LOCALAPPDATA%\ShareXg\app`, start `app\ShareX.exe -silent`. Settings live in `%LOCALAPPDATA%\ShareXg`.
 - **Identity:** "ShareXg", its own mutex GUID, a hue-rotated icon, orange accent (#F2A33A), and no update, icon-pack or what's-new prompts. Version stamp `22.4 🦊 GLINT · <sha> · <date>`; the sha is embedded by the `ShareXgSha` MSBuild target.
 
@@ -35,7 +35,7 @@ Run with `ShareX.exe -multi -sandbox -silent -NoHotkeys`:
 - `-RenderEditor <dir>` writes `editor.png` and `editor-more.png`.
 - `-RenderPerMonitor <dir>` writes per-monitor slices, span math and a drag-path test.
 
-`-TestRegionOverlay <seconds>` opens the real overlays on screen, so ask first. Sandbox runs still write to the live log, so hotkey-register failures there are expected noise. Committed proof lives in `proof/`.
+`-TestRegionOverlay <seconds>` opens the real overlays on screen, so ask first. Sandbox runs still write to the live log, so hotkey-register failures there are expected noise. `proof/` is stale: the renders predate the PrtSc/Ctrl+PrtSc hotkey swap (784370d) and the 2026-11-22 OCR entries, so regenerate them with the harnesses above before trusting them.
 
 ## Open
 - North Star ⚠️ items above.
