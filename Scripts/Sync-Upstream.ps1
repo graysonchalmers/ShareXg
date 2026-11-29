@@ -1,6 +1,6 @@
 # Sync-Upstream.ps1 - pull new ShareX (upstream) commits into a sync/<date> branch, build, report.
 # Never deploys and never touches main. Review the branch, then merge it to main yourself.
-# Usage (Legion PowerShell): powershell -NoProfile -File C:\Projects-local\Tool-ShareX-Grayson\scripts\Sync-Upstream.ps1
+# Usage (Legion PowerShell, from the repo root): powershell -NoProfile -File .\Scripts\Sync-Upstream.ps1
 param([string]$UpstreamBranch = 'develop')
 
 $ErrorActionPreference = 'Stop'

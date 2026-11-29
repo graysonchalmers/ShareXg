@@ -164,8 +164,6 @@ internal static class Program
             Environment.Exit(0);
         }
 
-        // ShareXg proof harness: per-monitor region overlays. For each monitor, prints the overlay bounds and scaling and
-        // writes its slice of a synthetic desktop (no real screen content) at 1:1 physical pixels. Nothing is shown on screen.
         // ShareXg live-test harness: open the region overlays, then exit after the given seconds (default 12).
         string? testOverlay = ApplicationCommandLine.GetParameterText("TestRegionOverlay");
         if (ApplicationCommandLine.IsCommandPresent("TestRegionOverlay"))
@@ -184,6 +182,8 @@ internal static class Program
             Environment.Exit(0);
         }
 
+        // ShareXg proof harness: per-monitor region overlays. For each monitor, prints the overlay bounds and scaling and
+        // writes its slice of a synthetic desktop (no real screen content) at 1:1 physical pixels. Nothing is shown on screen.
         string? perMonitorDir = ApplicationCommandLine.GetParameterText("RenderPerMonitor");
         if (!string.IsNullOrEmpty(perMonitorDir))
         {
