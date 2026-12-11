@@ -210,7 +210,16 @@ public partial class RegionCaptureWindow : Window
             return _completionSource.Task;
         }
 
+        // ShareXg: per-monitor overlays open at the wrong DPI and are moved/resized by HealPerMonitorGeometry.
+        // Keep them invisible until that settles so the jumps don't flash on screen.
+        if (_request.PerMonitor)
+        {
+            Opacity = 0;
+        }
+
+        CaptureTiming.Mark($"window prepared mon={_request.ScreenBounds}");
         Show();
+        CaptureTiming.Mark($"window shown (hidden) mon={_request.ScreenBounds}");
         return _completionSource.Task;
     }
 
@@ -611,6 +620,12 @@ public partial class RegionCaptureWindow : Window
             if (_request.PerMonitor)
             {
                 HealPerMonitorGeometry("opened");
+                // Reveal after the first heal has been laid out and rendered at the right DPI.
+                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                {
+                    Opacity = 1;
+                    CaptureTiming.Mark($"overlay visible mon={_request.ScreenBounds}");
+                }, Avalonia.Threading.DispatcherPriority.Background);
                 Avalonia.Threading.DispatcherTimer.RunOnce(() => HealPerMonitorGeometry("150ms"), TimeSpan.FromMilliseconds(150));
                 Avalonia.Threading.DispatcherTimer.RunOnce(() => HealPerMonitorGeometry("500ms"), TimeSpan.FromMilliseconds(500));
             }
@@ -2762,6 +2777,7 @@ public partial class RegionCaptureWindow : Window
         bool wrongMonitorDpi = monitorScale > 0 && Math.Abs(dpiScale - monitorScale) > 0.01;
         bool scaleOff = wrongMonitorDpi || (dpiScale > 0 && Math.Abs(dpiScale - GetRenderScaling()) > 0.01);
         bool rectOff = actual != _request.ScreenBounds;
+        CaptureTiming.Mark($"geom {when} mon={_request.ScreenBounds} {(force || scaleOff || rectOff ? "HEAL" : "ok")}{(wrongMonitorDpi ? " wrongdpi" : "")}");
         PerMonitorSession.Log($"geom {when} mon={_request.ScreenBounds} actual={actual} dpi={dpiScale} render={RenderScaling} applied={_appliedPixelScaling} mondpi={monitorScale} -> {(scaleOff || rectOff ? "HEAL" : "ok")}");
         if (!force && !scaleOff && !rectOff && Math.Abs(_appliedPixelScaling - GetRenderScaling()) < 0.01)
         {
