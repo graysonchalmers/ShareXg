@@ -2720,7 +2720,10 @@ public partial class RegionCaptureWindow : Window
         {
             // Guarded: resizing inside this handler raised ScalingChanged again (dozens of times in 250 ms) and walked the
             // window onto the neighbouring monitor.
-            ScalingChanged += (_, _) => HealPerMonitorGeometry("scaling", force: true);
+            // ShareXg: each forced heal resized the window, which raised ScalingChanged again (73-121 heals, ~2 s per
+            // capture on a 175%/125%/125% desktop). Coalesce to one pending heal, only heal when something is off, and
+            // stop after a few rounds.
+            ScalingChanged += (_, _) => QueueScalingHeal();
         }
 
         System.Drawing.Point anchor = RegionCaptureFixedScale.GetDpiAnchor(_request.ScreenBounds);
@@ -2748,6 +2751,25 @@ public partial class RegionCaptureWindow : Window
     /// on the DPI, or the window ended up off its monitor, put it back in device pixels and redo the pixel transforms.
     /// </summary>
     private bool _healingGeometry;
+    private bool _scalingHealQueued;
+    private int _scalingHeals;
+    private const int MaxScalingHeals = 4;
+
+    private void QueueScalingHeal()
+    {
+        if (_scalingHealQueued || _healingGeometry || _scalingHeals >= MaxScalingHeals)
+        {
+            return;
+        }
+
+        _scalingHealQueued = true;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            _scalingHealQueued = false;
+            _scalingHeals++;
+            HealPerMonitorGeometry("scaling");
+        }, Avalonia.Threading.DispatcherPriority.Background);
+    }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr MonitorFromPoint(System.Drawing.Point pt, uint flags);
     [System.Runtime.InteropServices.DllImport("shcore.dll")] private static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint dpiX, out uint dpiY);
