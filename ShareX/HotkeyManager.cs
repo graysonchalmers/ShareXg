@@ -187,6 +187,7 @@ namespace ShareX
                         if (keyDown)
                         {
                             printScreenDown = true;
+                            ShareX.ScreenCaptureLib.Presentation.RegionCapture.CaptureTiming.Start("PrtSc hook");
 
                             // ShareXg: same fullscreen rule as OnHotkeyPressed, checked after the callback returns.
                             Avalonia.Threading.Dispatcher.UIThread.Post(() =>

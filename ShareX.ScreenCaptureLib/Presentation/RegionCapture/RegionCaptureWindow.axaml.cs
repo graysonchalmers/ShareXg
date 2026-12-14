@@ -210,7 +210,16 @@ public partial class RegionCaptureWindow : Window
             return _completionSource.Task;
         }
 
+        // ShareXg: per-monitor overlays open at the wrong DPI and are moved/resized by HealPerMonitorGeometry.
+        // Keep them invisible until that settles so the jumps don't flash on screen.
+        if (_request.PerMonitor)
+        {
+            Opacity = 0;
+        }
+
+        CaptureTiming.Mark($"window prepared mon={_request.ScreenBounds}");
         Show();
+        CaptureTiming.Mark($"window shown (hidden) mon={_request.ScreenBounds}");
         return _completionSource.Task;
     }
 
@@ -611,6 +620,12 @@ public partial class RegionCaptureWindow : Window
             if (_request.PerMonitor)
             {
                 HealPerMonitorGeometry("opened");
+                // Reveal after the first heal has been laid out and rendered at the right DPI.
+                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                {
+                    Opacity = 1;
+                    CaptureTiming.Mark($"overlay visible mon={_request.ScreenBounds}");
+                }, Avalonia.Threading.DispatcherPriority.Background);
                 Avalonia.Threading.DispatcherTimer.RunOnce(() => HealPerMonitorGeometry("150ms"), TimeSpan.FromMilliseconds(150));
                 Avalonia.Threading.DispatcherTimer.RunOnce(() => HealPerMonitorGeometry("500ms"), TimeSpan.FromMilliseconds(500));
             }
@@ -2705,7 +2720,10 @@ public partial class RegionCaptureWindow : Window
         {
             // Guarded: resizing inside this handler raised ScalingChanged again (dozens of times in 250 ms) and walked the
             // window onto the neighbouring monitor.
-            ScalingChanged += (_, _) => HealPerMonitorGeometry("scaling", force: true);
+            // ShareXg: each forced heal resized the window, which raised ScalingChanged again (73-121 heals, ~2 s per
+            // capture on a 175%/125%/125% desktop). Coalesce to one pending heal, only heal when something is off, and
+            // stop after a few rounds.
+            ScalingChanged += (_, _) => QueueScalingHeal();
         }
 
         System.Drawing.Point anchor = RegionCaptureFixedScale.GetDpiAnchor(_request.ScreenBounds);
@@ -2733,6 +2751,25 @@ public partial class RegionCaptureWindow : Window
     /// on the DPI, or the window ended up off its monitor, put it back in device pixels and redo the pixel transforms.
     /// </summary>
     private bool _healingGeometry;
+    private bool _scalingHealQueued;
+    private int _scalingHeals;
+    private const int MaxScalingHeals = 4;
+
+    private void QueueScalingHeal()
+    {
+        if (_scalingHealQueued || _healingGeometry || _scalingHeals >= MaxScalingHeals)
+        {
+            return;
+        }
+
+        _scalingHealQueued = true;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            _scalingHealQueued = false;
+            _scalingHeals++;
+            HealPerMonitorGeometry("scaling");
+        }, Avalonia.Threading.DispatcherPriority.Background);
+    }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr MonitorFromPoint(System.Drawing.Point pt, uint flags);
     [System.Runtime.InteropServices.DllImport("shcore.dll")] private static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint dpiX, out uint dpiY);
@@ -2762,6 +2799,7 @@ public partial class RegionCaptureWindow : Window
         bool wrongMonitorDpi = monitorScale > 0 && Math.Abs(dpiScale - monitorScale) > 0.01;
         bool scaleOff = wrongMonitorDpi || (dpiScale > 0 && Math.Abs(dpiScale - GetRenderScaling()) > 0.01);
         bool rectOff = actual != _request.ScreenBounds;
+        CaptureTiming.Mark($"geom {when} mon={_request.ScreenBounds} {(force || scaleOff || rectOff ? "HEAL" : "ok")}{(wrongMonitorDpi ? " wrongdpi" : "")}");
         PerMonitorSession.Log($"geom {when} mon={_request.ScreenBounds} actual={actual} dpi={dpiScale} render={RenderScaling} applied={_appliedPixelScaling} mondpi={monitorScale} -> {(scaleOff || rectOff ? "HEAL" : "ok")}");
         if (!force && !scaleOff && !rectOff && Math.Abs(_appliedPixelScaling - GetRenderScaling()) < 0.01)
         {

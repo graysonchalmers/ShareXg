@@ -64,6 +64,7 @@ namespace ShareX
 
         protected async Task<TaskMetadata> ExecuteRegionCaptureAvaloniaAsync(TaskSettings taskSettings)
         {
+            CaptureTiming.Mark("capture task start");
             Screenshot screenshot = TaskHelpers.GetScreenshot(taskSettings);
             screenshot.CaptureCursor = false;
 
@@ -138,6 +139,7 @@ namespace ShareX
 
             // The session keeps the full screenshot so a selection spanning monitors can be cut from it.
             using PerMonitorSession session = new PerMonitorSession(screenshot.CaptureFullscreen(), virtualBounds);
+            CaptureTiming.Mark($"screenshot {virtualBounds.Width}x{virtualBounds.Height}");
             Bitmap full = session.Full;
             {
                 CursorData cursorData = taskSettings.CaptureSettings.ShowCursor ? new CursorData() : null;
@@ -173,6 +175,7 @@ namespace ShareX
                 }
             }
 
+            CaptureTiming.Mark($"sliced {requests.Count} monitors");
             AvaloniaRegionCaptureResult result = await RegionCaptureIntegration.CaptureMultiAsync(requests);
             return result == null ? null : await BuildMetadataAsync(taskSettings, result);
         }
